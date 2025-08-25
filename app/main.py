@@ -1,7 +1,10 @@
 """Main FastAPI application for sports betting AI agent."""
 
 import os
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 
 from config import settings
 from .routers import sports_betting, system
@@ -23,6 +26,14 @@ def create_app() -> FastAPI:
     # Include routers
     app.include_router(system.router)
     app.include_router(sports_betting.router)
+
+    # Serve frontend dashboard
+    frontend_path = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+
+    @app.get("/", response_class=HTMLResponse)
+    async def index() -> HTMLResponse:
+        """Return the dashboard interface."""
+        return HTMLResponse(frontend_path.read_text(encoding="utf-8"))
 
     return app
 
