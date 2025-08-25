@@ -5,3 +5,4 @@ langchain-openai
 langchain-ollama
 langsmith
 pydantic-settings
+requests

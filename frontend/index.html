@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sports Betting Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: #e0e5ec;
+        }
+        .neumorph {
+            background: #e0e5ec;
+            box-shadow: 8px 8px 16px #c5c9d1,
+                        -8px -8px 16px #ffffff;
+        }
+        .neumorph-inset {
+            background: #e0e5ec;
+            box-shadow: inset 8px 8px 16px #c5c9d1,
+                        inset -8px -8px 16px #ffffff;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-8 text-gray-800">
+    <div class="max-w-7xl mx-auto space-y-8">
+        <!-- Search -->
+        <form id="searchForm" class="neumorph rounded-xl p-6 flex gap-4 items-center">
+            <input id="query" type="text" placeholder="Search leagues e.g. Italian Soccer" class="flex-1 bg-transparent focus:outline-none" />
+            <button class="neumorph rounded-lg px-6 py-2 hover:shadow-md" type="submit">Search</button>
+        </form>
+
+        <!-- Results Container -->
+        <div id="results" class="space-y-8"></div>
+    </div>
+
+    <template id="matchTemplate">
+        <div class="neumorph rounded-xl p-4 mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between">
+                <div>
+                    <h3 class="font-semibold text-lg match-title"></h3>
+                    <p class="text-sm text-gray-500 match-date"></p>
+                </div>
+                <div class="text-right mt-2 sm:mt-0">
+                    <p class="font-medium prediction"></p>
+                    <p class="text-sm text-gray-500 feasibility"></p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-600 mt-2 reasoning"></p>
+        </div>
+    </template>
+
+    <script>
+        const form = document.getElementById('searchForm');
+        const results = document.getElementById('results');
+        const matchTemplate = document.getElementById('matchTemplate');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            results.innerHTML = '';
+            const query = document.getElementById('query').value;
+            if (!query) return;
+
+            const response = await fetch('/sports-betting/analyze/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query })
+            });
+            const data = await response.json();
+            renderResults(data);
+        });
+
+        function renderResults(data) {
+            const sections = [
+                { title: 'Top Serie A Matches', key: 'serie_a_matches' },
+                { title: 'Top Serie B Matches', key: 'serie_b_matches' },
+                { title: 'Parlay Locks', key: 'parlay_locks' },
+                { title: 'Single-Bet Locks', key: 'single_bet_locks' }
+            ];
+
+            sections.forEach(section => {
+                if (!data[section.key] || data[section.key].length === 0) return;
+
+                const container = document.createElement('section');
+                const header = document.createElement('h2');
+                header.className = 'text-xl font-bold mb-4';
+                header.textContent = section.title;
+                container.appendChild(header);
+
+                data[section.key].forEach(item => {
+                    const card = matchTemplate.content.cloneNode(true);
+                    if (item.match) {
+                        card.querySelector('.match-title').textContent = item.match;
+                        card.querySelector('.match-date').textContent = item.date || '';
+                        card.querySelector('.prediction').textContent = item.prediction ? `${item.prediction} ${item.predicted_score ? '(' + item.predicted_score + ')' : ''}` : '';
+                        card.querySelector('.feasibility').textContent = item.feasibility_score ? `${item.feasibility_score}% feasible` : '';
+                        card.querySelector('.reasoning').textContent = item.reasoning || '';
+                    } else if (item.combination) {
+                        card.querySelector('.match-title').textContent = item.type || '';
+                        card.querySelector('.match-date').textContent = item.combination.join(', ');
+                        card.querySelector('.prediction').textContent = `Odds: ${item.total_odds}`;
+                        card.querySelector('.feasibility').textContent = `${item.feasibility}% feasible`;
+                        card.querySelector('.reasoning').textContent = Object.entries(item.payout || {})
+                            .map(([bet, payout]) => `${bet}: $${payout}`).join(' | ');
+                    }
+                    container.appendChild(card);
+                });
+
+                results.appendChild(container);
+            });
+        }
+    </script>
+</body>
+</html>
